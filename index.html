@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>动漫截图记录</title>
+  <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+  <main class="app">
+    <section id="auth-view" class="auth-view">
+      <div class="auth-card">
+        <p class="eyebrow">Anime Gallery Local</p>
+        <h1 id="auth-title">登录账号</h1>
+
+        <form id="auth-form" class="auth-form">
+          <label>
+            <span>昵称或邮箱</span>
+            <input id="auth-email" type="text" placeholder="you@example.com" required>
+          </label>
+
+          <label>
+            <span>本地密码</span>
+            <input id="auth-password" type="password" placeholder="至少 6 位密码" minlength="6" required>
+          </label>
+
+          <button id="auth-submit" type="submit">登录</button>
+        </form>
+
+        <button id="auth-toggle" class="text-btn" type="button">没有账号？去注册</button>
+        <p id="auth-message" class="auth-message"></p>
+      </div>
+    </section>
+
+    <div id="main-view" hidden>
+      <header class="top-bar">
+        <div>
+          <p class="eyebrow">Anime Gallery Local</p>
+          <h1>动漫截图记录</h1>
+        </div>
+        <div class="user-box">
+          <span id="current-user"></span>
+          <button id="logout-btn" class="logout-btn" type="button">退出</button>
+        </div>
+      </header>
+
+      <section class="panel">
+        <div class="title-block">
+          <h2>发布截图</h2>
+        </div>
+
+        <form id="capture-form" class="capture-form" autocomplete="off">
+          <label>
+            <span>动漫名称</span>
+            <input id="anime-name" type="text" placeholder="例如：葬送的芙莉莲" required>
+          </label>
+
+          <div class="upload-field">
+            <span>本地图片</span>
+            <label id="upload-area" class="upload-area" for="image-file">
+              <input id="image-file" type="file" accept="image/*">
+              <span class="upload-title">点击选择图片，或拖拽图片到这里</span>
+              <span id="upload-hint" class="upload-hint">支持常见图片格式，将保存到浏览器本地</span>
+              <img id="image-preview" class="image-preview" alt="图片预览">
+            </label>
+          </div>
+
+          <label class="full-row">
+            <span>描述</span>
+            <textarea id="description" rows="4" placeholder="记录这一幕的台词、情绪或章节..." required></textarea>
+          </label>
+
+          <label class="full-row">
+            <span>标签</span>
+            <input id="tags" type="text" placeholder="例如：战斗 / 感动 / 热血">
+          </label>
+
+          <button type="submit">添加记录</button>
+        </form>
+      </section>
+
+      <section class="gallery-section">
+        <div class="section-header">
+          <h2>截图列表</h2>
+          <span id="record-count">0 条记录</span>
+        </div>
+
+        <div class="filter-bar">
+          <label class="search-field">
+            <span>搜索</span>
+            <input id="search-input" type="search" placeholder="按动漫名称或描述搜索">
+          </label>
+
+          <div class="tag-filter-panel">
+            <span>标签筛选</span>
+            <div id="tag-filters" class="tag-filters"></div>
+          </div>
+        </div>
+
+        <div id="empty-state" class="empty-state">
+          还没有记录，添加第一张喜欢的截图吧。
+        </div>
+
+        <div id="gallery-list" class="gallery-list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="./js/app.js" defer></script>
+</body>
+</html>
