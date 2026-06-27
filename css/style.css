@@ -29,12 +29,12 @@ textarea {
 }
 
 .app {
-  width: min(1360px, calc(100% - 40px));
-  margin: 0 auto;
-  padding: 56px 0;
+  width: 100%;
+  min-height: 100vh;
 }
 
 .panel,
+.comments-section,
 .gallery-section {
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 22px;
@@ -44,29 +44,84 @@ textarea {
 }
 
 .panel {
-  padding: 32px;
+  padding: 24px;
 }
 
 .auth-view {
-  min-height: calc(100vh - 112px);
-  display: grid;
-  place-items: center;
+  display: block;
 }
 
 .auth-card {
-  width: min(460px, 100%);
+  width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.09);
-  border-radius: 24px;
-  padding: 34px;
+  border-radius: 18px;
+  padding: 22px;
   background: rgba(18, 22, 32, 0.86);
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.38);
   backdrop-filter: blur(18px);
+}
+
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 10;
+  width: 280px;
+  overflow-y: auto;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 24px;
+  background: rgba(10, 13, 20, 0.92);
+  box-shadow: 18px 0 50px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(18px);
+}
+
+.sidebar-brand {
+  margin-bottom: 22px;
+}
+
+.sidebar-brand h1 {
+  max-width: 10ch;
+  font-size: 30px;
+  line-height: 1.08;
+}
+
+.content {
+  min-height: 100vh;
+  margin-left: 280px;
+  padding: 40px;
 }
 
 .auth-form {
   display: grid;
   gap: 16px;
   margin-top: 24px;
+}
+
+.profile-panel {
+  margin-top: 18px;
+}
+
+.profile-panel .title-block p {
+  margin-bottom: 0;
+  color: #9da8b7;
+  line-height: 1.6;
+}
+
+.profile-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: end;
+}
+
+.profile-form label {
+  display: grid;
+  gap: 8px;
+  color: #c7d0dd;
+  font-size: 14px;
+}
+
+.profile-form button {
+  grid-column: 1 / -1;
 }
 
 .auth-form label {
@@ -84,6 +139,35 @@ textarea {
   background: transparent;
   color: #91b7ff;
   box-shadow: none;
+}
+
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 4px;
+  color: #7f8a99;
+  font-size: 13px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.github-login-btn {
+  width: 100%;
+  margin-top: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #f6f8fb;
+  box-shadow: none;
+}
+
+.github-login-btn:hover {
+  box-shadow: 0 14px 34px rgba(145, 183, 255, 0.12);
 }
 
 .text-btn:hover {
@@ -106,12 +190,14 @@ textarea {
 }
 
 .top-bar h1 {
+  font-size: clamp(38px, 6vw, 72px);
   margin-bottom: 0;
 }
 
 .user-box {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   border-radius: 999px;
@@ -119,11 +205,24 @@ textarea {
   background: rgba(18, 22, 32, 0.72);
   color: #c7d0dd;
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  overflow-wrap: anywhere;
+}
+
+.user-avatar {
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  object-fit: cover;
 }
 
 .logout-btn {
-  grid-column: auto;
+  width: 100%;
+  grid-column: 1 / -1;
+  justify-self: stretch;
   min-height: 38px;
+  margin-top: 14px;
   padding: 0 16px;
   background: rgba(255, 255, 255, 0.08);
   color: #f6f8fb;
@@ -155,10 +254,32 @@ h1 {
   line-height: 1.08;
 }
 
+.auth-card h2,
+.panel h2 {
+  margin-bottom: 0;
+  font-size: 22px;
+}
+
+.sidebar .panel {
+  border-radius: 18px;
+  margin-top: 18px;
+  padding: 20px;
+}
+
 .capture-form {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
+}
+
+.sidebar .capture-form {
+  grid-template-columns: 1fr;
+  gap: 14px;
+}
+
+.sidebar .capture-form button,
+.sidebar .capture-form .full-row {
+  grid-column: 1 / -1;
 }
 
 .capture-form label {
@@ -218,7 +339,7 @@ textarea:focus {
 
 .upload-area {
   position: relative;
-  min-height: 172px;
+  min-height: 150px;
   border: 1px dashed rgba(145, 183, 255, 0.42);
   border-radius: 18px;
   padding: 20px;
@@ -250,7 +371,7 @@ textarea:focus {
 .image-preview {
   display: none;
   width: 100%;
-  max-height: 220px;
+  max-height: 180px;
   border-radius: 14px;
   object-fit: cover;
 }
@@ -292,6 +413,11 @@ button:disabled {
 }
 
 .gallery-section {
+  margin-top: 0;
+  padding: 30px;
+}
+
+.comments-section {
   margin-top: 28px;
   padding: 30px;
 }
@@ -375,8 +501,8 @@ button:disabled {
 
 .gallery-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 26px;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 22px;
   align-items: start;
 }
 
@@ -529,6 +655,60 @@ button:disabled {
   padding: 0 16px;
 }
 
+.site-comment-form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.site-comment-form input {
+  height: 44px;
+  border-radius: 999px;
+}
+
+.site-comment-form button {
+  grid-column: auto;
+  min-height: 44px;
+  padding: 0 18px;
+}
+
+.site-comment-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.site-comment-item {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 14px 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.site-comment-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: #7f8a99;
+  font-size: 12px;
+}
+
+.site-comment-author {
+  color: #c7d0dd;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.site-comment-body {
+  margin: 0;
+  color: #b9c4d5;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
 .card-date {
   color: #7f8a99;
   font-size: 12px;
@@ -549,11 +729,32 @@ button:disabled {
 
 @media (max-width: 700px) {
   .app {
-    width: min(100% - 24px, 1360px);
-    padding: 24px 0;
+    width: 100%;
+    padding: 0;
+  }
+
+  .sidebar {
+    position: static;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 20px;
+  }
+
+  .sidebar-brand h1 {
+    max-width: none;
+    font-size: 32px;
+  }
+
+  .content {
+    margin-left: 0;
+    padding: 24px 12px;
   }
 
   .panel,
+  .comments-section,
   .gallery-section {
     border-radius: 18px;
     padding: 18px;
@@ -563,14 +764,17 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 
+  .profile-form {
+    grid-template-columns: 1fr;
+  }
+
   .section-header {
     align-items: flex-start;
     flex-direction: column;
     gap: 6px;
   }
 
-  .top-bar,
-  .user-box {
+  .top-bar {
     align-items: flex-start;
     flex-direction: column;
   }
@@ -592,11 +796,16 @@ button:disabled {
   .delete-btn,
   .like-btn,
   .logout-btn,
+  .github-login-btn,
   .comment-form button {
     width: auto;
   }
 
   .comment-form {
+    grid-template-columns: 1fr;
+  }
+
+  .site-comment-form {
     grid-template-columns: 1fr;
   }
 

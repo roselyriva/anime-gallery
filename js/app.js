@@ -1,16 +1,34 @@
+import { isSupabaseConfigured, supabase } from "./supabaseClient.js";
+
 const STORAGE_KEY = "anime-gallery-static-state";
+
+window.animeGallerySupabase = supabase;
+
+if (isSupabaseConfigured) {
+  console.info("[Supabase] Client configured.");
+} else {
+  console.warn("[Supabase] Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY.");
+}
 
 const authView = document.querySelector("#auth-view");
 const mainView = document.querySelector("#main-view");
+const userPanel = document.querySelector("#user-panel");
 const authForm = document.querySelector("#auth-form");
 const authTitle = document.querySelector("#auth-title");
 const authSubmit = document.querySelector("#auth-submit");
 const authToggle = document.querySelector("#auth-toggle");
+const githubLoginButton = document.querySelector("#github-login-btn");
 const authEmail = document.querySelector("#auth-email");
 const authPassword = document.querySelector("#auth-password");
 const authMessage = document.querySelector("#auth-message");
 const currentUserText = document.querySelector("#current-user");
+const currentUserAvatar = document.querySelector("#current-user-avatar");
 const logoutButton = document.querySelector("#logout-btn");
+const profileSetup = document.querySelector("#profile-setup");
+const profileForm = document.querySelector("#profile-form");
+const profileUsername = document.querySelector("#profile-username");
+const profileMessage = document.querySelector("#profile-message");
+const capturePanel = document.querySelector("#capture-panel");
 
 const form = document.querySelector("#capture-form");
 const nameInput = document.querySelector("#anime-name");
@@ -20,6 +38,12 @@ const uploadHint = document.querySelector("#upload-hint");
 const imagePreview = document.querySelector("#image-preview");
 const descriptionInput = document.querySelector("#description");
 const tagsInput = document.querySelector("#tags");
+const siteCommentForm = document.querySelector("#site-comment-form");
+const siteCommentInput = document.querySelector("#site-comment-input");
+const siteCommentSubmit = document.querySelector("#site-comment-submit");
+const siteCommentMessage = document.querySelector("#site-comment-message");
+const siteCommentList = document.querySelector("#site-comment-list");
+const commentCount = document.querySelector("#comment-count");
 const searchInput = document.querySelector("#search-input");
 const tagFilters = document.querySelector("#tag-filters");
 const galleryList = document.querySelector("#gallery-list");
@@ -29,6 +53,8 @@ const recordCount = document.querySelector("#record-count");
 let state = loadState();
 let isRegisterMode = false;
 let currentUser = null;
+let currentProfile = null;
+let siteComments = [];
 let selectedImageBase64 = "";
 let dragDepth = 0;
 let searchQuery = "";
@@ -36,11 +62,8 @@ let activeTag = "all";
 
 function loadState() {
   const fallback = {
-    users: [],
     posts: [],
-    likes: [],
-    comments: [],
-    sessionUserId: null
+    likes: []
   };
 
   try {
@@ -59,8 +82,8 @@ function createId(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
-function normalizeUserName(value) {
-  return value.trim().toLowerCase();
+function wait(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 function setAuthMode(registerMode) {
@@ -73,6 +96,38 @@ function setAuthMode(registerMode) {
 
 function showAuthMessage(message) {
   authMessage.textContent = message;
+}
+
+function showProfileMessage(message) {
+  profileMessage.textContent = message;
+}
+
+function getAuthErrorMessage(error) {
+  if (!error) {
+    return "操作失败，请稍后再试。";
+  }
+
+  const message = error.message || String(error);
+
+  if (message.includes("Invalid login credentials")) {
+    return "邮箱或密码不正确。";
+  }
+
+  if (message.includes("Email not confirmed")) {
+    return "请先打开邮箱中的确认链接，再回来登录。";
+  }
+
+  if (message.includes("User already registered")) {
+    return "这个邮箱已经注册，请直接登录。";
+  }
+
+  return message;
+}
+
+function requireSupabase() {
+  if (!supabase) {
+    throw new Error("Supabase 尚未配置，请检查环境变量。");
+  }
 }
 
 function parseTags(value) {
@@ -157,12 +212,35 @@ function getPostLikes(postId) {
   return state.likes.filter((like) => like.postId === postId);
 }
 
-function getPostComments(postId) {
-  return state.comments.filter((comment) => comment.postId === postId);
-}
-
 function hasLiked(postId) {
   return Boolean(currentUser && state.likes.some((like) => like.postId === postId && like.userId === currentUser.id));
+}
+
+function getDisplayName() {
+  return currentProfile?.username || currentProfile?.display_name || currentUser?.email || "用户";
+}
+
+function getCommentAuthorName(comment) {
+  return comment.profile?.username || comment.profile?.display_name || "用户";
+}
+
+function getAvatarUrl(user) {
+  const avatarUrl = currentProfile?.avatar_url || user?.user_metadata?.avatar_url || user?.user_metadata?.picture;
+
+  if (avatarUrl) {
+    return avatarUrl;
+  }
+
+  const initial = (user?.email || getDisplayName()).trim().charAt(0).toUpperCase() || "U";
+  const svg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+      <rect width="64" height="64" rx="32" fill="#91b7ff"/>
+      <text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle"
+        font-family="Arial, sans-serif" font-size="28" font-weight="700" fill="#10131a">${initial}</text>
+    </svg>
+  `;
+
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
 }
 
 function renderTagFilters() {
@@ -266,8 +344,6 @@ function createPostCard(post) {
     actions.append(deleteButton);
   }
 
-  const commentsBlock = createCommentsBlock(post);
-
   const footer = document.createElement("div");
   footer.className = "card-footer";
 
@@ -282,68 +358,10 @@ function createPostCard(post) {
     body.append(tagList);
   }
 
-  body.append(actions, commentsBlock, footer);
+  body.append(actions, footer);
   card.append(image, body);
 
   return card;
-}
-
-function createCommentsBlock(post) {
-  const commentsBlock = document.createElement("div");
-  commentsBlock.className = "comments-block";
-
-  const commentsTitle = document.createElement("div");
-  commentsTitle.className = "comments-title";
-  commentsTitle.textContent = `评论 ${getPostComments(post.id).length}`;
-
-  const commentList = document.createElement("div");
-  commentList.className = "comment-list";
-
-  getPostComments(post.id).forEach((comment) => {
-    const item = document.createElement("p");
-    item.className = "comment-item";
-    item.textContent = `${comment.userName}：${comment.text}`;
-    commentList.append(item);
-  });
-
-  const commentForm = document.createElement("form");
-  commentForm.className = "comment-form";
-
-  const input = document.createElement("input");
-  input.type = "text";
-  input.placeholder = currentUser ? "写下评论" : "登录后评论";
-  input.disabled = !currentUser;
-
-  const button = document.createElement("button");
-  button.type = "submit";
-  button.textContent = "发送";
-  button.disabled = !currentUser;
-
-  commentForm.append(input, button);
-  commentForm.addEventListener("submit", (event) => {
-    event.preventDefault();
-
-    const text = input.value.trim();
-
-    if (!currentUser || !text) {
-      return;
-    }
-
-    state.comments.push({
-      id: createId("comment"),
-      postId: post.id,
-      userId: currentUser.id,
-      userName: currentUser.name,
-      text,
-      createdAt: new Date().toISOString()
-    });
-    saveState();
-    input.value = "";
-    renderPosts();
-  });
-
-  commentsBlock.append(commentsTitle, commentList, commentForm);
-  return commentsBlock;
 }
 
 function toggleLike(postId) {
@@ -360,7 +378,7 @@ function toggleLike(postId) {
       id: createId("like"),
       postId,
       userId: currentUser.id,
-      userName: currentUser.name,
+      userName: getDisplayName(),
       createdAt: new Date().toISOString()
     });
   }
@@ -382,28 +400,170 @@ function deletePost(postId) {
 
   state.posts = state.posts.filter((item) => item.id !== postId);
   state.likes = state.likes.filter((like) => like.postId !== postId);
-  state.comments = state.comments.filter((comment) => comment.postId !== postId);
   saveState();
   renderPosts();
 }
 
-function showMainView(user) {
-  currentUser = user;
-  state.sessionUserId = user.id;
-  saveState();
+function updateSiteCommentFormState() {
+  const canComment = Boolean(currentUser);
+
+  siteCommentInput.disabled = !canComment;
+  siteCommentSubmit.disabled = !canComment;
+  siteCommentInput.placeholder = canComment ? "写下评论" : "登录后才能评论";
+}
+
+function renderSiteComments() {
+  siteCommentList.innerHTML = "";
+  commentCount.textContent = `${siteComments.length} 条评论`;
+
+  if (siteComments.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "empty-state show";
+    empty.textContent = "还没有评论。";
+    siteCommentList.append(empty);
+    return;
+  }
+
+  siteComments.forEach((comment) => {
+    const item = document.createElement("article");
+    item.className = "site-comment-item";
+
+    const meta = document.createElement("div");
+    meta.className = "site-comment-meta";
+
+    const author = document.createElement("span");
+    author.className = "site-comment-author";
+    author.textContent = getCommentAuthorName(comment);
+
+    const date = document.createElement("span");
+    date.textContent = formatTime(comment.created_at);
+
+    const body = document.createElement("p");
+    body.className = "site-comment-body";
+    body.textContent = comment.body;
+
+    meta.append(author, date);
+    item.append(meta, body);
+    siteCommentList.append(item);
+  });
+}
+
+async function loadSiteComments() {
+  if (!supabase) {
+    siteComments = [];
+    renderSiteComments();
+    return;
+  }
+
+  try {
+    const { data: comments, error } = await supabase
+      .from("comments")
+      .select("id, user_id, body, created_at")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      throw error;
+    }
+
+    const userIds = [...new Set((comments || []).map((comment) => comment.user_id).filter(Boolean))];
+    let profilesById = {};
+
+    if (userIds.length > 0) {
+      const { data: profiles, error: profilesError } = await supabase
+        .from("profiles")
+        .select("id, username, display_name, avatar_url")
+        .in("id", userIds);
+
+      if (profilesError) {
+        throw profilesError;
+      }
+
+      profilesById = Object.fromEntries((profiles || []).map((profile) => [profile.id, profile]));
+    }
+
+    siteComments = (comments || []).map((comment) => ({
+      ...comment,
+      profile: profilesById[comment.user_id] || null
+    }));
+    renderSiteComments();
+  } catch (error) {
+    siteCommentMessage.textContent = getAuthErrorMessage(error);
+  }
+}
+
+async function fetchCurrentProfile(userId) {
+  requireSupabase();
+
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, username, display_name, avatar_url, bio, created_at, updated_at")
+      .eq("id", userId)
+      .maybeSingle();
+
+    if (error) {
+      throw error;
+    }
+
+    if (data) {
+      return data;
+    }
+
+    await wait(350);
+  }
+
+  return null;
+}
+
+function updateProfileGate() {
+  const needsUsername = Boolean(currentUser && !currentProfile?.username);
+
+  profileSetup.hidden = !needsUsername;
+  capturePanel.hidden = !currentUser || needsUsername;
+  profileUsername.value = currentProfile?.username || "";
+  showProfileMessage(needsUsername ? "请先设置用户名，然后继续发布截图。" : "");
+}
+
+async function showMainView(user) {
+  currentUser = {
+    id: user.id,
+    email: user.email,
+    user_metadata: user.user_metadata || {}
+  };
+
+  try {
+    currentProfile = await fetchCurrentProfile(user.id);
+  } catch (error) {
+    currentProfile = null;
+    showProfileMessage(getAuthErrorMessage(error));
+  }
+
   authView.hidden = true;
+  userPanel.hidden = false;
   mainView.hidden = false;
-  currentUserText.textContent = user.name;
+  currentUserText.textContent = currentUser.email || getDisplayName();
+  currentUserText.title = getDisplayName();
+  currentUserAvatar.src = getAvatarUrl(currentUser);
+  currentUserAvatar.hidden = false;
+  logoutButton.hidden = false;
+  updateProfileGate();
+  updateSiteCommentFormState();
   renderPosts();
 }
 
 function showAuthView() {
   currentUser = null;
-  state.sessionUserId = null;
-  saveState();
+  currentProfile = null;
   currentUserText.textContent = "";
-  mainView.hidden = true;
+  currentUserText.removeAttribute("title");
+  currentUserAvatar.removeAttribute("src");
+  currentUserAvatar.hidden = true;
+  userPanel.hidden = true;
+  logoutButton.hidden = false;
+  mainView.hidden = false;
   authView.hidden = false;
+  updateProfileGate();
+  updateSiteCommentFormState();
   renderPosts();
 }
 
@@ -411,46 +571,179 @@ authToggle.addEventListener("click", () => {
   setAuthMode(!isRegisterMode);
 });
 
-authForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-  const name = authEmail.value.trim();
-  const password = authPassword.value;
-  const normalizedName = normalizeUserName(name);
+githubLoginButton.addEventListener("click", async () => {
+  authMessage.textContent = "";
+  githubLoginButton.disabled = true;
 
-  if (!name || password.length < 6) {
-    showAuthMessage("请输入昵称或邮箱，并使用至少 6 位密码。");
+  try {
+    requireSupabase();
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "github",
+      options: {
+        redirectTo: window.location.href
+      }
+    });
+
+    if (error) {
+      throw error;
+    }
+  } catch (error) {
+    githubLoginButton.disabled = false;
+    showAuthMessage(getAuthErrorMessage(error));
+  }
+});
+
+authForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  authMessage.textContent = "";
+  authSubmit.disabled = true;
+
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+
+  if (!email || password.length < 6) {
+    showAuthMessage("请输入邮箱，并使用至少 6 位密码。");
+    authSubmit.disabled = false;
     return;
   }
 
-  const existingUser = state.users.find((user) => normalizeUserName(user.name) === normalizedName);
+  try {
+    requireSupabase();
 
-  if (isRegisterMode) {
-    if (existingUser) {
-      showAuthMessage("这个账号已经存在，请直接登录。");
+    if (isRegisterMode) {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            display_name: email.split("@")[0]
+          }
+        }
+      });
+
+      if (error) {
+        throw error;
+      }
+
+      if (data.session && data.user) {
+        await showMainView(data.user);
+      } else {
+        showAuthMessage("注册成功，请打开邮箱确认链接后再登录。");
+        setAuthMode(false);
+        authEmail.value = email;
+      }
+
       return;
     }
 
-    const user = {
-      id: createId("user"),
-      name,
-      password,
-      createdAt: new Date().toISOString()
-    };
-    state.users.push(user);
-    showMainView(user);
-    return;
-  }
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
 
-  if (!existingUser || existingUser.password !== password) {
-    showAuthMessage("账号或密码不正确。");
-    return;
-  }
+    if (error) {
+      throw error;
+    }
 
-  showMainView(existingUser);
+    if (data.user) {
+      await showMainView(data.user);
+    }
+  } catch (error) {
+    showAuthMessage(getAuthErrorMessage(error));
+  } finally {
+    authSubmit.disabled = false;
+  }
 });
 
-logoutButton.addEventListener("click", () => {
-  showAuthView();
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  showProfileMessage("");
+
+  const username = profileUsername.value.trim();
+
+  if (!/^[a-zA-Z0-9_]{3,32}$/.test(username)) {
+    showProfileMessage("用户名只能包含 3-32 位字母、数字或下划线。");
+    return;
+  }
+
+  try {
+    requireSupabase();
+
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({
+        username,
+        display_name: username
+      })
+      .eq("id", currentUser.id)
+      .select("id, username, display_name, avatar_url, bio, created_at, updated_at")
+      .single();
+
+    if (error) {
+      throw error;
+    }
+
+    currentProfile = data;
+    currentUserText.textContent = currentUser.email || getDisplayName();
+    currentUserText.title = getDisplayName();
+    currentUserAvatar.src = getAvatarUrl(currentUser);
+    updateProfileGate();
+    updateSiteCommentFormState();
+    renderPosts();
+  } catch (error) {
+    showProfileMessage(getAuthErrorMessage(error));
+  }
+});
+
+logoutButton.addEventListener("click", async () => {
+  try {
+    requireSupabase();
+    await supabase.auth.signOut();
+  } catch (error) {
+    showProfileMessage(getAuthErrorMessage(error));
+  } finally {
+    showAuthView();
+  }
+});
+
+siteCommentForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  siteCommentMessage.textContent = "";
+
+  const body = siteCommentInput.value.trim();
+
+  if (!currentUser) {
+    siteCommentMessage.textContent = "请先登录后再评论。";
+    return;
+  }
+
+  if (!body) {
+    return;
+  }
+
+  try {
+    requireSupabase();
+    siteCommentSubmit.disabled = true;
+
+    const { error } = await supabase
+      .from("comments")
+      .insert({
+        user_id: currentUser.id,
+        body
+      });
+
+    if (error) {
+      throw error;
+    }
+
+    siteCommentInput.value = "";
+    await loadSiteComments();
+  } catch (error) {
+    siteCommentMessage.textContent = getAuthErrorMessage(error);
+  } finally {
+    updateSiteCommentFormState();
+  }
 });
 
 imageInput.addEventListener("change", () => {
@@ -507,7 +800,8 @@ uploadArea.addEventListener("drop", (event) => {
 form.addEventListener("submit", (event) => {
   event.preventDefault();
 
-  if (!currentUser) {
+  if (!currentUser || !currentProfile?.username) {
+    updateProfileGate();
     return;
   }
 
@@ -526,7 +820,7 @@ form.addEventListener("submit", (event) => {
     tags,
     imageBase64: selectedImageBase64,
     authorId: currentUser.id,
-    authorName: currentUser.name,
+    authorName: getDisplayName(),
     createdAt: new Date().toISOString()
   });
 
@@ -537,11 +831,37 @@ form.addEventListener("submit", (event) => {
   renderPosts();
 });
 
-setAuthMode(false);
+async function initAuth() {
+  setAuthMode(false);
 
-const sessionUser = state.users.find((user) => user.id === state.sessionUserId);
-if (sessionUser) {
-  showMainView(sessionUser);
-} else {
-  showAuthView();
+  if (!supabase) {
+    showAuthView();
+    showAuthMessage("Supabase 尚未配置，请检查环境变量。");
+    renderSiteComments();
+    return;
+  }
+
+  await loadSiteComments();
+
+  const { data, error } = await supabase.auth.getSession();
+
+  if (error || !data.session?.user) {
+    showAuthView();
+    if (error) {
+      showAuthMessage(getAuthErrorMessage(error));
+    }
+  } else {
+    await showMainView(data.session.user);
+  }
+
+  supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === "SIGNED_OUT" || !session?.user) {
+      showAuthView();
+      return;
+    }
+
+    await showMainView(session.user);
+  });
 }
+
+initAuth();

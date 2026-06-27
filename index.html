@@ -8,43 +8,64 @@
 </head>
 <body>
   <main class="app">
-    <section id="auth-view" class="auth-view">
-      <div class="auth-card">
-        <p class="eyebrow">Anime Gallery Local</p>
-        <h1 id="auth-title">登录账号</h1>
-
-        <form id="auth-form" class="auth-form">
-          <label>
-            <span>昵称或邮箱</span>
-            <input id="auth-email" type="text" placeholder="you@example.com" required>
-          </label>
-
-          <label>
-            <span>本地密码</span>
-            <input id="auth-password" type="password" placeholder="至少 6 位密码" minlength="6" required>
-          </label>
-
-          <button id="auth-submit" type="submit">登录</button>
-        </form>
-
-        <button id="auth-toggle" class="text-btn" type="button">没有账号？去注册</button>
-        <p id="auth-message" class="auth-message"></p>
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <p class="eyebrow">Anime Gallery</p>
+        <h1>动漫截图记录</h1>
       </div>
-    </section>
 
-    <div id="main-view" hidden>
-      <header class="top-bar">
-        <div>
-          <p class="eyebrow">Anime Gallery Local</p>
-          <h1>动漫截图记录</h1>
+      <section id="auth-view" class="auth-view">
+        <div class="auth-card">
+          <h2 id="auth-title">登录账号</h2>
+
+          <form id="auth-form" class="auth-form">
+            <label>
+              <span>邮箱</span>
+              <input id="auth-email" type="email" placeholder="you@example.com" required>
+            </label>
+
+            <label>
+              <span>密码</span>
+              <input id="auth-password" type="password" placeholder="至少 6 位密码" minlength="6" required>
+            </label>
+
+            <button id="auth-submit" type="submit">登录</button>
+          </form>
+
+          <div class="auth-divider"><span>或</span></div>
+          <button id="github-login-btn" class="github-login-btn" type="button">使用 GitHub 登录</button>
+          <button id="auth-toggle" class="text-btn" type="button">没有账号？去注册</button>
+          <p id="auth-message" class="auth-message"></p>
         </div>
+      </section>
+
+      <section id="user-panel" class="auth-card user-panel" hidden>
+        <p class="eyebrow">已登录</p>
         <div class="user-box">
+          <img id="current-user-avatar" class="user-avatar" alt="用户头像" hidden>
           <span id="current-user"></span>
-          <button id="logout-btn" class="logout-btn" type="button">退出</button>
         </div>
-      </header>
+        <button id="logout-btn" class="logout-btn" type="button">退出登录</button>
+      </section>
 
-      <section class="panel">
+      <section id="profile-setup" class="panel profile-panel" hidden>
+        <div class="title-block">
+          <h2>设置用户名</h2>
+          <p>这是你在评论和发布记录中显示的公开名称。</p>
+        </div>
+
+        <form id="profile-form" class="profile-form" autocomplete="off">
+          <label>
+            <span>用户名</span>
+            <input id="profile-username" type="text" placeholder="3-32 位字母、数字或下划线" minlength="3" maxlength="32" required>
+          </label>
+
+          <button type="submit">保存用户名</button>
+        </form>
+        <p id="profile-message" class="auth-message"></p>
+      </section>
+
+      <section id="capture-panel" class="panel capture-panel" hidden>
         <div class="title-block">
           <h2>发布截图</h2>
         </div>
@@ -60,24 +81,33 @@
             <label id="upload-area" class="upload-area" for="image-file">
               <input id="image-file" type="file" accept="image/*">
               <span class="upload-title">点击选择图片，或拖拽图片到这里</span>
-              <span id="upload-hint" class="upload-hint">支持常见图片格式，将保存到浏览器本地</span>
+              <span id="upload-hint" class="upload-hint">支持常见图片格式</span>
               <img id="image-preview" class="image-preview" alt="图片预览">
             </label>
           </div>
 
           <label class="full-row">
             <span>描述</span>
-            <textarea id="description" rows="4" placeholder="记录这一幕的台词、情绪或章节..." required></textarea>
+            <textarea id="description" rows="4" placeholder="记录这一幕..." required></textarea>
           </label>
 
           <label class="full-row">
             <span>标签</span>
-            <input id="tags" type="text" placeholder="例如：战斗 / 感动 / 热血">
+            <input id="tags" type="text" placeholder="战斗 / 感动 / 热血">
           </label>
 
           <button type="submit">添加记录</button>
         </form>
       </section>
+    </aside>
+
+    <div id="main-view" class="content">
+      <header class="top-bar">
+        <div>
+          <p class="eyebrow">Pinterest Style Gallery</p>
+          <h1>动漫图片展示</h1>
+        </div>
+      </header>
 
       <section class="gallery-section">
         <div class="section-header">
@@ -98,14 +128,29 @@
         </div>
 
         <div id="empty-state" class="empty-state">
-          还没有记录，添加第一张喜欢的截图吧。
+          还没有记录，登录后可以添加第一张喜欢的截图。
         </div>
 
         <div id="gallery-list" class="gallery-list"></div>
       </section>
+
+      <section class="comments-section">
+        <div class="section-header">
+          <h2>最新评论</h2>
+          <span id="comment-count">0 条评论</span>
+        </div>
+
+        <form id="site-comment-form" class="site-comment-form" autocomplete="off">
+          <input id="site-comment-input" type="text" placeholder="登录后写下评论" maxlength="2000">
+          <button id="site-comment-submit" type="submit">发送</button>
+        </form>
+        <p id="site-comment-message" class="auth-message"></p>
+
+        <div id="site-comment-list" class="site-comment-list"></div>
+      </section>
     </div>
   </main>
 
-  <script src="./js/app.js" defer></script>
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>
